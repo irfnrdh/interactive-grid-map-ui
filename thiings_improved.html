@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thiings Clone - Vue 3 Infinite Grid</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #000;
+            overflow: hidden;
+            color: white;
+        }
+
+        .app {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: -0.5px;
+        }
+
+        .nav {
+            display: flex;
+            gap: 30px;
+        }
+
+        .nav a {
+            color: #ccc;
+            text-decoration: none;
+            transition: color 0.3s;
+            font-weight: 500;
+        }
+
+        .nav a:hover {
+            color: #fff;
+        }
+
+        .viewport {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            cursor: grab;
+            position: relative;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+
+        .viewport.dragging {
+            cursor: grabbing;
+        }
+
+        .infinite-grid {
+            position: absolute;
+            transform-origin: 0 0;
+            will-change: transform;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(var(--cols), 200px);
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .grid-item {
+            width: 200px;
+            height: 200px;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            will-change: transform;
+        }
+
+        .grid-item:hover {
+            transform: scale(1.05);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+
+        .grid-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .grid-item:hover img {
+            transform: scale(1.1);
+        }
+
+        .item-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.9));
+            padding: 15px;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .grid-item:hover .item-overlay {
+            transform: translateY(0);
+        }
+
+        .item-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .item-description {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .control-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .legend {
+            position: fixed;
+            bottom: 30px;
+            right: 100px;
+            width: 320px;
+            max-height: 500px;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 25px;
+            z-index: 1000;
+            transform: translateX(370px);
+            transition: transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1);
+            opacity: 0;
+        }
+
+        .legend.visible {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .legend h3 {
+            margin: 0 0 20px 0;
+            color: #fff;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 10px;
+            transition: background 0.2s ease;
+        }
+
+        .legend-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+
+        .legend-text {
+            color: #e0e0e0;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .legend-stats {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .stat-label {
+            color: #999;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .minimap {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            width: 200px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .minimap-content {
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                45deg,
+                transparent,
+                transparent 8px,
+                rgba(255, 255, 255, 0.03) 8px,
+                rgba(255, 255, 255, 0.03) 16px
+            );
+            position: relative;
+        }
+
+        .minimap-viewport {
+            position: absolute;
+            border: 2px solid #00ff88;
+            background: rgba(0, 255, 136, 0.1);
+            border-radius: 2px;
+            transition: all 0.1s ease;
+        }
+
+        .search-bar {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            padding: 15px 25px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: white;
+            outline: none;
+            width: 350px;
+            font-size: 16px;
+        }
+
+        .search-bar::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .performance-info {
+            position: fixed;
+            top: 140px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #0f0;
+            font-family: monospace;
+            z-index: 1000;
+        }
+
+        @keyframes pulse {
+            0% { 
+                transform: scale(1); 
+                box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+            }
+            50% { 
+                transform: scale(1.03); 
+                box-shadow: 0 15px 35px rgba(255, 255, 255, 0.1);
+            }
+            100% { 
+                transform: scale(1);
+                box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .nav { display: none; }
+            .search-bar { width: 280px; }
+            .legend { width: 280px; right: 20px; }
+            .performance-info { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <div class="logo">THIINGS</div>
+            <nav class="nav">
+                <a href="#explore">Explore</a>
+                <a href="#collections">Collections</a>
+                <a href="#artists">Artists</a>
+                <a href="#about">About</a>
+            </nav>
+        </div>
+
+        <input 
+            type="text" 
+            class="search-bar" 
+            placeholder="Search infinite things..." 
+            v-model="searchQuery"
+            @input="filterItems">
+
+        <div class="performance-info">
+            FPS: {{ fps }} | Items: {{ visibleItemsCount }} | Zoom: {{ Math.round(scale * 100) }}%
+        </div>
+
+        <div class="viewport" 
+             ref="viewport"
+             :class="{ dragging: isDragging }"
+             @mousedown="startDrag"
+             @touchstart="startTouch"
+             @wheel="handleWheel">
+            
+            <div class="infinite-grid" 
+                 ref="grid"
+                 :style="gridTransform">
+                
+                <div class="grid-container" :style="{ '--cols': gridCols }">
+                    <div v-for="(item, index) in visibleItems" 
+                         :key="item.id"
+                         class="grid-item"
+                         :style="{ 
+                             background: item.gradient,
+                             opacity: item.visible ? 1 : 0.3,
+                             filter: item.visible ? 'none' : 'blur(1px)'
+                         }"
+                         @click="selectItem(item)">
+                        
+                        <img :src="item.image" 
+                             :alt="item.title" 
+                             loading="lazy">
+                        
+                        <div class="item-overlay">
+                            <div class="item-title">{{ item.title }}</div>
+                            <div class="item-description">{{ item.description }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" @click="zoomIn">+</button>
+            <button class="control-btn" @click="zoomOut">−</button>
+            <button class="control-btn" @click="resetView">⌂</button>
+            <button class="control-btn" 
+                    :class="{ active: showLegend }"
+                    @click="toggleLegend">
+                {{ showLegend ? '✕' : 'ℹ' }}
+            </button>
+        </div>
+
+        <div class="legend" :class="{ visible: showLegend }">
+            <h3>Map Legend</h3>
+            
+            <div v-for="category in categories" 
+                 :key="category.name"
+                 class="legend-item"
+                 @click="filterByCategory(category.name)">
+                <div class="legend-color" :style="{ background: category.gradient }"></div>
+                <div class="legend-text">{{ category.label }}</div>
+            </div>
+            
+            <div class="legend-stats">
+                <div class="stat-item">
+                    <span class="stat-label">Zoom Level:</span>
+                    <span class="stat-value">{{ Math.round(scale * 100) }}%</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Position:</span>
+                    <span class="stat-value">({{ Math.round(position.x) }}, {{ Math.round(position.y) }})</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Visible Items:</span>
+                    <span class="stat-value">{{ visibleItemsCount }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Performance:</span>
+                    <span class="stat-value">{{ fps }} FPS</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Total Items:</span>
+                    <span class="stat-value">∞</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="minimap">
+            <div class="minimap-content">
+                <div class="minimap-viewport" :style="minimapViewportStyle"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, onUnmounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                // === REACTIVE STATE ===
+                const position = ref({ x: 0, y: 0 });
+                const scale = ref(1);
+                const isDragging = ref(false);
+                const showLegend = ref(false);
+                const searchQuery = ref('');
+                const fps = ref(60);
+                const gridCols = ref(20);
+
+                // === CONSTANTS ===
+                const GRID_SIZE = 4400;
+                const TILE_SIZE = 220;
+                const WORLD_SIZE = 4000;
+                const MIN_ITEMS_PER_SCREEN = 100;
+
+                // === DRAG STATE ===
+                let dragStart = { x: 0, y: 0 };
+                let velocity = { x: 0, y: 0 };
+                let lastPos = { x: 0, y: 0 };
+                let lastTime = 0;
+                let momentumRAF = null;
+                let isMouseDown = false;
+                let dragThreshold = 3; // Minimum distance to start dragging
+
+                // === TOUCH STATE ===
+                let touches = [];
+                let initialDistance = 0;
+                let initialScale = 1;
+
+                // === CATEGORIES ===
+                const categories = ref([
+                    { name: 'art', label: 'Digital Art & Design', gradient: 'linear-gradient(45deg, #ff6b6b, #ee5a6f)' },
+                    { name: 'photo', label: 'Photography', gradient: 'linear-gradient(45deg, #4ecdc4, #44a08d)' },
+                    { name: 'architecture', label: 'Architecture', gradient: 'linear-gradient(45deg, #45b7d1, #96c93d)' },
+                    { name: 'nature', label: 'Nature & Landscape', gradient: 'linear-gradient(45deg, #f093fb, #f5576c)' },
+                    { name: 'design', label: 'Abstract Art', gradient: 'linear-gradient(45deg, #ffecd2, #fcb69f)' }
+                ]);
+
+                // === GRID DATA ===
+                const baseItems = [
+                    { title: "Digital Art", description: "Contemporary digital artwork", category: "art" },
+                    { title: "Photography", description: "Street photography collection", category: "photo" },
+                    { title: "Abstract", description: "Abstract visual composition", category: "art" },
+                    { title: "Architecture", description: "Modern building design", category: "architecture" },
+                    { title: "Nature", description: "Natural landscape photography", category: "nature" },
+                    { title: "Portrait", description: "Portrait photography series", category: "photo" },
+                    { title: "Minimalism", description: "Minimal design approach", category: "design" },
+                    { title: "Typography", description: "Creative typography work", category: "design" }
+                ];
+
+                // === COMPUTED PROPERTIES ===
+                const calculateRequiredItems = computed(() => {
+                    const viewportWidth = window.innerWidth / scale.value;
+                    const viewportHeight = window.innerHeight / scale.value;
+                    const itemsX = Math.ceil(viewportWidth / TILE_SIZE) + 4; // Extra buffer
+                    const itemsY = Math.ceil(viewportHeight / TILE_SIZE) + 4;
+                    const requiredItems = Math.max(itemsX * itemsY, MIN_ITEMS_PER_SCREEN);
+                    
+                    // Calculate grid columns based on aspect ratio
+                    const aspectRatio = viewportWidth / viewportHeight;
+                    const cols = Math.ceil(Math.sqrt(requiredItems * aspectRatio));
+                    gridCols.value = Math.max(cols, 10);
+                    
+                    return requiredItems * 4; // 4x multiplier for seamless looping
+                });
+
+                const gridItems = computed(() => {
+                    const items = [];
+                    const totalItems = calculateRequiredItems.value;
+                    const tilesX = 3;
+                    const tilesY = 3;
+                    const itemsPerTile = Math.ceil(totalItems / (tilesX * tilesY));
+                    
+                    // Generate items for 3x3 tile grid (9 tiles total) for seamless infinite scrolling
+                    for (let tileY = 0; tileY < tilesY; tileY++) {
+                        for (let tileX = 0; tileX < tilesX; tileX++) {
+                            const tileIndex = tileY * tilesX + tileX;
+                            
+                            for (let i = 0; i < itemsPerTile; i++) {
+                                const baseItem = baseItems[i % baseItems.length];
+                                const category = categories.value.find(c => c.name === baseItem.category);
+                                
+                                // Create unique but predictable seed for consistent images
+                                const seedId = ((tileIndex * 1000) + (i * 17) + (tileX * 23) + (tileY * 31)) % 9999 + 1;
+                                
+                                const row = Math.floor(i / gridCols.value);
+                                const col = i % gridCols.value;
+                                
+                                // Calculate world position for this tile
+                                const worldX = (tileX - 1) * WORLD_SIZE / tilesX;
+                                const worldY = (tileY - 1) * WORLD_SIZE / tilesY;
+                                
+                                items.push({
+                                    id: `${tileIndex}-${i}`,
+                                    title: `${baseItem.title} #${(i % 999) + 1}`,
+                                    description: baseItem.description,
+                                    category: baseItem.category,
+                                    gradient: category?.gradient || categories.value[0].gradient,
+                                    image: `https://picsum.photos/200/200?random=${seedId}`,
+                                    row: row,
+                                    col: col,
+                                    tileX: tileX,
+                                    tileY: tileY,
+                                    worldX: worldX,
+                                    worldY: worldY,
+                                    visible: true
+                                });
+                            }
+                        }
+                    }
+                    
+                    return items;
+                });
+
+                const visibleItems = computed(() => {
+                    if (!searchQuery.value) return gridItems.value;
+                    
+                    const query = searchQuery.value.toLowerCase();
+                    return gridItems.value.map(item => ({
+                        ...item,
+                        visible: item.title.toLowerCase().includes(query) ||
+                                item.description.toLowerCase().includes(query) ||
+                                item.category.toLowerCase().includes(query)
+                    }));
+                });
+
+                const visibleItemsCount = computed(() => {
+                    const itemsInView = Math.ceil((window.innerWidth / scale.value / TILE_SIZE) * (window.innerHeight / scale.value / TILE_SIZE));
+                    return Math.min(itemsInView, gridItems.value.length);
+                });
+
+                const gridTransform = computed(() => {
+                    // Seamless infinite wrapping with improved boundaries
+                    const tileWidth = WORLD_SIZE / 3;
+                    const tileHeight = WORLD_SIZE / 3;
+                    
+                    // Wrap position to create seamless infinite scroll
+                    const wrappedX = ((position.value.x % tileWidth) + tileWidth) % tileWidth;
+                    const wrappedY = ((position.value.y % tileHeight) + tileHeight) % tileHeight;
+                    
+                    return {
+                        transform: `translate3d(${wrappedX}px, ${wrappedY}px, 0) scale(${scale.value})`,
+                        transformOrigin: '0 0'
+                    };
+                });
+
+                const minimapViewportStyle = computed(() => {
+                    const normalizedX = ((position.value.x % WORLD_SIZE) + WORLD_SIZE) % WORLD_SIZE / WORLD_SIZE;
+                    const normalizedY = ((position.value.y % WORLD_SIZE) + WORLD_SIZE) % WORLD_SIZE / WORLD_SIZE;
+                    
+                    const viewportWidth = Math.min(200 / scale.value, 190);
+                    const viewportHeight = Math.min(150 / scale.value, 140);
+                    
+                    const x = normalizedX * (200 - viewportWidth);
+                    const y = normalizedY * (150 - viewportHeight);
+                    
+                    return {
+                        width: `${viewportWidth}px`,
+                        height: `${viewportHeight}px`,
+                        left: `${Math.max(0, Math.min(200 - viewportWidth, x))}px`,
+                        top: `${Math.max(0, Math.min(150 - viewportHeight, y))}px`
+                    };
+                });
+
+                // === METHODS ===
+                function startDrag(e) {
+                    e.preventDefault();
+                    isMouseDown = true;
+                    
+                    dragStart.x = e.clientX - position.value.x;
+                    dragStart.y = e.clientY - position.value.y;
+                    lastPos = { x: e.clientX, y: e.clientY };
+                    lastTime = Date.now();
+                    velocity = { x: 0, y: 0 };
+                    
+                    if (momentumRAF) {
+                        cancelAnimationFrame(momentumRAF);
+                        momentumRAF = null;
+                    }
+                    
+                    document.addEventListener('mousemove', handleDrag, { passive: false });
+                    document.addEventListener('mouseup', endDrag, { passive: false });
+                    document.addEventListener('mouseleave', endDrag, { passive: false });
+                }
+
+                function handleDrag(e) {
+                    e.preventDefault();
+                    
+                    if (!isMouseDown) return;
+                    
+                    const deltaX = e.clientX - lastPos.x;
+                    const deltaY = e.clientY - lastPos.y;
+                    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                    
+                    // Only start dragging if moved beyond threshold
+                    if (!isDragging.value && distance > dragThreshold) {
+                        isDragging.value = true;
+                    }
+                    
+                    if (isDragging.value) {
+                        const now = Date.now();
+                        const deltaTime = Math.max(now - lastTime, 1);
+                        
+                        // Smooth velocity calculation
+                        const vx = deltaX / deltaTime * 16;
+                        const vy = deltaY / deltaTime * 16;
+                        
+                        // Apply smoothing to velocity
+                        velocity.x = velocity.x * 0.7 + vx * 0.3;
+                        velocity.y = velocity.y * 0.7 + vy * 0.3;
+                        
+                        position.value.x = e.clientX - dragStart.x;
+                        position.value.y = e.clientY - dragStart.y;
+                    }
+                    
+                    lastPos = { x: e.clientX, y: e.clientY };
+                    lastTime = Date.now();
+                }
+
+                function endDrag(e) {
+                    if (e) e.preventDefault();
+                    
+                    isMouseDown = false;
+                    
+                    document.removeEventListener('mousemove', handleDrag);
+                    document.removeEventListener('mouseup', endDrag);
+                    document.removeEventListener('mouseleave', endDrag);
+                    
+                    // Apply momentum with better physics
+                    if (isDragging.value && (Math.abs(velocity.x) > 2 || Math.abs(velocity.y) > 2)) {
+                        applyMomentum();
+                    }
+                    
+                    // Reset dragging state with small delay to prevent click events
+                    setTimeout(() => {
+                        isDragging.value = false;
+                    }, 10);
+                }
+
+                function startTouch(e) {
+                    touches = Array.from(e.touches);
+                    
+                    if (touches.length === 1) {
+                        isDragging.value = true;
+                        const touch = touches[0];
+                        dragStart.x = touch.clientX - position.value.x;
+                        dragStart.y = touch.clientY - position.value.y;
+                        
+                        document.addEventListener('touchmove', handleTouch, { passive: false });
+                        document.addEventListener('touchend', endTouch);
+                    } else if (touches.length === 2) {
+                        isDragging.value = false;
+                        initialDistance = getDistance(touches[0], touches[1]);
+                        initialScale = scale.value;
+                        
+                        document.addEventListener('touchmove', handlePinch, { passive: false });
+                        document.addEventListener('touchend', endTouch);
+                    }
+                }
+
+                function handleTouch(e) {
+                    e.preventDefault();
+                    touches = Array.from(e.touches);
+                    
+                    if (touches.length === 1 && isDragging.value) {
+                        const touch = touches[0];
+                        position.value.x = touch.clientX - dragStart.x;
+                        position.value.y = touch.clientY - dragStart.y;
+                    }
+                }
+
+                function handlePinch(e) {
+                    e.preventDefault();
+                    touches = Array.from(e.touches);
+                    
+                    if (touches.length === 2) {
+                        const currentDistance = getDistance(touches[0], touches[1]);
+                        const scaleChange = currentDistance / initialDistance;
+                        scale.value = Math.min(Math.max(initialScale * scaleChange, 0.3), 5);
+                    }
+                }
+
+                function endTouch() {
+                    isDragging.value = false;
+                    document.removeEventListener('touchmove', handleTouch);
+                    document.removeEventListener('touchmove', handlePinch);
+                    document.removeEventListener('touchend', endTouch);
+                }
+
+                function handleWheel(e) {
+                    e.preventDefault();
+                    
+                    const delta = e.deltaY > 0 ? 0.9 : 1.111;
+                    const oldScale = scale.value;
+                    const newScale = Math.min(Math.max(scale.value * delta, 0.1), 8);
+                    
+                    if (newScale !== scale.value) {
+                        scale.value = newScale;
+                        
+                        // Zoom towards cursor position
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const mouseX = e.clientX - rect.left;
+                        const mouseY = e.clientY - rect.top;
+                        
+                        const scaleRatio = scale.value / oldScale;
+                        
+                        // Adjust position to zoom towards mouse
+                        position.value.x = mouseX - (mouseX - position.value.x) * scaleRatio;
+                        position.value.y = mouseY - (mouseY - position.value.y) * scaleRatio;
+                        
+                        // Recalculate items when zoom changes significantly
+                        if (Math.abs(scaleRatio - 1) > 0.2) {
+                            nextTick(() => {
+                                // Trigger reactivity update for grid calculation
+                                gridCols.value = gridCols.value;
+                            });
+                        }
+                    }
+                }
+
+                function getDistance(touch1, touch2) {
+                    const dx = touch1.clientX - touch2.clientX;
+                    const dy = touch1.clientY - touch2.clientY;
+                    return Math.sqrt(dx * dx + dy * dy);
+                }
+
+                function applyMomentum() {
+                    if (momentumRAF) cancelAnimationFrame(momentumRAF);
+                    
+                    function animate() {
+                        // Apply velocity with better physics
+                        position.value.x += velocity.x;
+                        position.value.y += velocity.y;
+                        
+                        // Smooth deceleration
+                        const deceleration = 0.92;
+                        velocity.x *= deceleration;
+                        velocity.y *= deceleration;
+                        
+                        // Continue if velocity is significant
+                        if (Math.abs(velocity.x) > 0.3 || Math.abs(velocity.y) > 0.3) {
+                            momentumRAF = requestAnimationFrame(animate);
+                        } else {
+                            momentumRAF = null;
+                        }
+                    }
+                    
+                    animate();
+                }
+
+                function zoomIn() {
+                    scale.value = Math.min(scale.value * 1.3, 5);
+                }
+
+                function zoomOut() {
+                    scale.value = Math.max(scale.value * 0.7, 0.3);
+                }
+
+                function resetView() {
+                    position.value = { x: 0, y: 0 };
+                    scale.value = 1;
+                }
+
+                function toggleLegend() {
+                    showLegend.value = !showLegend.value;
+                }
+
+                function filterItems() {
+                    // Items will be filtered through computed property
+                }
+
+                function filterByCategory(categoryName) {
+                    searchQuery.value = categoryName;
+                }
+
+                function selectItem(item) {
+                    // Only select if not dragging
+                    if (!isDragging.value) {
+                        console.log('Selected item:', item);
+                        // Add item selection logic here
+                    }
+                }
+
+                // === PERFORMANCE MONITORING ===
+                let frameCount = 0;
+                let lastFpsTime = Date.now();
+
+                function updateFPS() {
+                    frameCount++;
+                    const now = Date.now();
+                    
+                    if (now - lastFpsTime >= 1000) {
+                        fps.value = Math.round(frameCount * 1000 / (now - lastFpsTime));
+                        frameCount = 0;
+                        lastFpsTime = now;
+                    }
+                    
+                    requestAnimationFrame(updateFPS);
+                }
+
+                // === LIFECYCLE ===
+                onMounted(() => {
+                    updateFPS();
+                    
+                    // Initial grid calculation
+                    nextTick(() => {
+                        calculateRequiredItems.value;
+                    });
+                    
+                    // Window resize handler
+                    const handleResize = () => {
+                        nextTick(() => {
+                            // Trigger grid recalculation
+                            gridCols.value = Math.max(Math.ceil(window.innerWidth / TILE_SIZE), 10);
+                        });
+                    };
+                    
+                    window.addEventListener('resize', handleResize);
+                    
+                    // Random pulse animations
+                    setInterval(() => {
+                        const items = document.querySelectorAll('.grid-item');
+                        for (let i = 0; i < 3; i++) {
+                            const randomItem = items[Math.floor(Math.random() * items.length)];
+                            if (randomItem && !randomItem.matches(':hover')) {
+                                setTimeout(() => {
+                                    randomItem.style.animation = 'pulse 0.6s ease';
+                                    setTimeout(() => {
+                                        randomItem.style.animation = '';
+                                    }, 600);
+                                }, i * 200);
+                            }
+                        }
+                    }, 3000);
+                    
+                    // Cleanup on unmount
+                    onUnmounted(() => {
+                        window.removeEventListener('resize', handleResize);
+                        if (momentumRAF) {
+                            cancelAnimationFrame(momentumRAF);
+                        }
+                    });
+                });
+
+                return {
+                    // State
+                    position,
+                    scale,
+                    isDragging,
+                    showLegend,
+                    searchQuery,
+                    fps,
+                    gridCols,
+                    categories,
+                    
+                    // Computed
+                    calculateRequiredItems,
+                    gridItems,
+                    visibleItems,
+                    visibleItemsCount,
+                    gridTransform,
+                    minimapViewportStyle,
+                    
+                    // Methods
+                    startDrag,
+                    startTouch,
+                    handleWheel,
+                    zoomIn,
+                    zoomOut,
+                    resetView,
+                    toggleLegend,
+                    filterItems,
+                    filterByCategory,
+                    selectItem,
+                    
+                    // Utils
+                    Math
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
+                        
